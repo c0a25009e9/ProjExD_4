@@ -241,7 +241,7 @@ class Score:
     def __init__(self):
         self.font = pg.font.Font(None, 50)
         self.color = (0, 0, 255)
-        self.value = 100
+        self.value = 0
         self.image = self.font.render(f"Score: {self.value}", 0, self.color)
         self.rect = self.image.get_rect()
         self.rect.center = 100, HEIGHT-50
@@ -249,6 +249,7 @@ class Score:
     def update(self, screen: pg.Surface):
         self.image = self.font.render(f"Score: {self.value}", 0, self.color)
         screen.blit(self.image, self.rect)
+
 
 class Gravity(pg.sprite.Sprite):
     """
@@ -323,10 +324,6 @@ class EMP:
             emy.interval = float("inf")
             emy.image = pg.transform.laplacian(emy.image)
 
-        # 爆弾の速度を半分にする
-        for bomb in self.bomb:
-            bomb.speed *= 0.5
-
         # 爆弾を無効化する
         for bomb in self.bomb:
             bomb.speed *= 0.5
@@ -363,7 +360,7 @@ def main():
                 return 0
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
                 beams.add(Beam(bird))
-            if event.type == pg.KEYDOWN and event.key == pg.K_RETURN and score.value >= 200:
+            if event.type == pg.KEYDOWN and event.key == pg.K_RETURN and score.value > 200:
                 score.value -= 200
                 gravities.add(Gravity(400))
             if event.type == pg.KEYDOWN and event.key == pg.K_e:
@@ -371,7 +368,7 @@ def main():
                     score.value -= 20
                     emp.activate()
             if event.type == pg.KEYDOWN and event.key == pg.K_RSHIFT:
-                if score.value >= 100:
+                if score.value > 100:
                     bird.state = "hyper"
                     bird.hyper_life = 500
                     score.value -= 100
@@ -395,17 +392,6 @@ def main():
             exps.add(Explosion(bomb, 50))  # 爆発エフェクト
             score.value += 1  # 1点アップ
 
-        for bomb in pg.sprite.spritecollide(bird, bombs, True):  # こうかとんと衝突した爆弾リスト
-
-            life.num -= 1
-            if life.num <= 0:
-                bird.change_img(8, screen)  # こうかとん悲しみエフェクト
-                score.update(screen)
-                life.update(screen)
-                pg.display.update()
-                time.sleep(2)
-                return
-
         for bomb in pg.sprite.groupcollide(bombs, gravities, True, False).keys():  # 重力場と衝突した爆弾リスト
             exps.add(Explosion(bomb, 50))  # 爆発エフェクト
             score.value += 1  # 1点アップ
@@ -414,25 +400,22 @@ def main():
             exps.add(Explosion(emy,100))
             score.value += 10
             bird.change_img(6, screen)
+
         for bomb in pg.sprite.spritecollide(bird, bombs, True):
             if bomb.state == "inactive":
                 continue
-
-            bird.change_img(8, screen)
-            score.update(screen)
-            pg.display.update()
-            time.sleep(2)
-            return
-
             if bird.state == "hyper":
                 exps.add(Explosion(bomb, 50))  # 爆発エフェクト
                 score.value += 1  # 1点アップ
             else:
-                bird.change_img(8, screen)  # こうかとん悲しみエフェクト
-                score.update(screen)
-                pg.display.update()
-                time.sleep(2)
-                return
+                life.num -= 1
+                if life.num <= 0:
+                    bird.change_img(8, screen)  # こうかとん悲しみエフェクト
+                    score.update(screen)
+                    life.update(screen)
+                    pg.display.update()
+                    time.sleep(2)
+                    return
 
 
         bird.update(key_lst, screen)
