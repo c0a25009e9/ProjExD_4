@@ -126,6 +126,7 @@ class Bomb(pg.sprite.Sprite):
         self.rect.centerx = emy.rect.centerx
         self.rect.centery = emy.rect.centery+emy.rect.height//2
         self.speed = 6
+        self.state = "active"
 
     def update(self):
         """
@@ -295,6 +296,41 @@ class Life:
             screen.blit(self.image, rect)
 
 
+class EMP:
+    """
+    電磁パルスを実装するクラス
+    """
+    def __init__(self, enemy, bomb):
+        self.enemy = enemy
+        self.bomb = bomb
+
+        self.surface = pg.Surface((WIDTH, HEIGHT), pg.SRCALPHA)
+        self.surface.fill((255, 255, 0, 100))
+
+        self.timer = 0
+
+    def activate(self):
+        # 敵機を無効化
+        for emy in self.enemy:
+            emy.interval = float("inf")
+            emy.image = pg.transform.laplacian(emy.image)
+
+        # 爆弾の速度を半分にする
+        for bomb in self.bomb:
+            bomb.speed *= 0.5
+
+        # 爆弾を無効化する
+        for bomb in self.bomb:
+            bomb.speed *= 0.5
+            bomb.state = "inactive"
+
+        self.timer = time.time() + 0.05
+
+    def draw(self, screen):
+        if time.time() < self.timer:
+            screen.blit(self.surface, (0, 0))
+
+
 def main():
     pg.display.set_caption("真！こうかとん無双")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -308,6 +344,7 @@ def main():
     exps = pg.sprite.Group()
     emys = pg.sprite.Group()
     gravities = pg.sprite.Group()
+    emp = EMP(emys, bombs)
 
     tmr = 0
     clock = pg.time.Clock()
@@ -321,13 +358,17 @@ def main():
             if event.type == pg.KEYDOWN and event.key == pg.K_RETURN and score.value >= 200:
                 score.value -= 200
                 gravities.add(Gravity(400))
+            if event.type == pg.KEYDOWN and event.key == pg.K_e:
+                if score.value > 20:
+                    score.value -= 20
+                    emp.activate()
         screen.blit(bg_img, [0, 0])
 
         if tmr%200 == 0:  # 200フレームに1回，敵機を出現させる
             emys.add(Enemy())
 
         for emy in emys:
-            if emy.state == "stop" and tmr%emy.interval == 0:
+            if emy.state == "stop" and emy.interval != float("inf") and tmr%emy.interval == 0:
                 # 敵機が停止状態に入ったら，intervalに応じて爆弾投下
                 bombs.add(Bomb(emy, bird))
 
@@ -358,6 +399,15 @@ def main():
             exps.add(Explosion(emy,100))
             score.value += 10
             bird.change_img(6, screen)
+        for bomb in pg.sprite.spritecollide(bird, bombs, True):
+            if bomb.state == "inactive":
+                continue
+
+            bird.change_img(8, screen)
+            score.update(screen)
+            pg.display.update()
+            time.sleep(2)
+            return
 
         bird.update(key_lst, screen)
         beams.update()
@@ -372,6 +422,7 @@ def main():
         gravities.draw(screen)
         score.update(screen)
         life.update(screen)
+        emp.draw(screen)
         pg.display.update()
         tmr += 1
         clock.tick(50)
